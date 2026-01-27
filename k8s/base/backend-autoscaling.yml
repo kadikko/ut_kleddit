@@ -1,0 +1,20 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: kleddit-backend-scaler
+spec:
+  scaleTargetRef:
+    name: kleddit-backend
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 15
+  cooldownPeriod: 30
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-stack-kube-prom-prometheus.prometheus-stack.svc.cluster.local:9090
+        metricName: http_requests_rate
+        # Scaled based on HTTP request rate per second
+        query: |
+          sum(rate(http_requests_total{namespace="NAMESPACE_PLACEHOLDER",app="kleddit-backend"}[1m]))
+        threshold: "5"

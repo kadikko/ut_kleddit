@@ -1,0 +1,42 @@
+server {
+    server_name {{ domain_name }};
+
+    # --- SSL konfiguratsioon (Certboti poolt hallatud) ---
+    listen 443 ssl;
+    ssl_certificate /etc/letsencrypt/live/kleddit.cloud.ut.ee/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/kleddit.cloud.ut.ee/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    # --- FastAPI rakenduse proxy ---
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # --- Staatilised failid ja üleslaadimised ---
+    location /uploads/ {
+        alias /var/www/kleddit/src/uploads/;
+        autoindex on;
+    }
+
+    # --- Turvaseaded ja piirangud ---
+    client_max_body_size 10M;
+    access_log /var/log/nginx/kleddit_access.log;
+    error_log /var/log/nginx/kleddit_error.log;
+}
+
+
+# --- HTTP -> HTTPS ümbersuunamine ---
+server {
+    if ($host = kleddit.cloud.ut.ee) {
+        return 301 https://$host$request_uri;
+    }
+
+    listen 80;
+    server_name {{ domain_name }};
+    return 404;
+}

@@ -1,0 +1,14 @@
+# Common non-secret vars
+# Conf vars
+app_name: kleddit
+app_user: kleddit
+repo_url: "https://gitlab+deploy-token-486:{{ git_deploy_token }}@gitlab.cs.ut.ee/devops/teams/elk/kleddit.git"
+
+# Db vars
+db_name: kleddit_db
+db_user: kleddit_user
+db_host: localhost
+
+# Certbot
+domain_name: kleddit.cloud.ut.ee
+certbot_email: liilia.tonisson@ut.ee

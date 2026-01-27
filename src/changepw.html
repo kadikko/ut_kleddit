@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="et">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Change your Kleddit password" />
+    <title>Kleddit - Change Password</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  </head>
+
+  <body class="bg-gray-100 text-gray-900 min-h-screen flex flex-col">
+    <header class="bg-red-400 text-white p-4 text-center">
+      <p class="text-2xl font-bold">KLEDDIT</p>
+      <div class="flex gap-4 text-sm justify-center mt-2">
+        <a href="/" class="hover:underline">Home</a>
+        <a href="/posts" class="hover:underline">Posts</a>
+        {% if user_authenticated %}
+        <a href="/logout" class="hover:underline">Logout</a>
+        {% else %}
+        <a href="/login" class="hover:underline">Log In</a>
+        <a href="/signup" class="hover:underline">Sign Up</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <main class="flex-1 flex items-center justify-center p-6">
+      <div class="bg-white p-8 rounded-lg shadow-lg max-w-md w-full">
+        <h1 class="text-2xl font-bold text-center mb-2 text-gray-900">
+          Change Password
+        </h1>
+        <p class="text-center text-gray-600 mb-6">
+          Logged in as:
+          <span class="font-semibold text-red-400">{{ username }}</span>
+        </p>
+
+        <form
+          method="post"
+          action="/changepw"
+          id="changepw-form"
+          class="space-y-4"
+        >
+          <div>
+            <label
+              for="current_password"
+              class="block text-base font-medium text-gray-900 mb-1"
+            >
+              Current Password:
+            </label>
+            <input
+              type="password"
+              id="current_password"
+              name="current_password"
+              required
+              class="w-full rounded-md shadow-md border-1 border-gray-300 p-2 focus:outline-none focus:ring-2 focus:ring-red-400"
+              placeholder="Enter your current password"
+            />
+          </div>
+
+          <div>
+            <label
+              for="new_password"
+              class="block text-base font-medium text-gray-900 mb-1"
+            >
+              New Password:
+            </label>
+            <input
+              type="password"
+              id="new_password"
+              name="new_password"
+              required
+              class="w-full rounded-md shadow-md border-1 border-gray-300 p-2 focus:outline-none focus:ring-2 focus:ring-red-400"
+              placeholder="Enter your new password"
+            />
+            <p class="text-xs text-gray-500 mt-1">
+              Must be at least 8 characters with at least one letter and one
+              number
+            </p>
+          </div>
+
+          <div>
+            <label
+              for="confirm_password"
+              class="block text-base font-medium text-gray-900 mb-1"
+            >
+              Confirm New Password:
+            </label>
+            <input
+              type="password"
+              id="confirm_password"
+              name="confirm_password"
+              required
+              class="w-full rounded-md shadow-md border-1 border-gray-300 p-2 focus:outline-none focus:ring-2 focus:ring-red-400"
+              placeholder="Confirm your new password"
+            />
+          </div>
+
+          <div class="pt-2">
+            <button
+              type="submit"
+              class="w-full bg-red-400 text-white py-3 px-4 rounded-md font-semibold hover:bg-red-500 transition"
+            >
+              Change Password
+            </button>
+          </div>
+        </form>
+
+        <div class="mt-6 text-center">
+          <a href="/posts" class="text-red-400 font-semibold hover:underline">
+            ← Back to Posts
+          </a>
+        </div>
+      </div>
+    </main>
+
+    <!-- Popup container for error and success messages -->
+    <div
+      id="popup-container"
+      class="fixed top-4 right-4 flex flex-col gap-2 max-w-sm z-50"
+    ></div>
+
+    <script>
+      const popupContainer = document.getElementById('popup-container');
+      const form = document.getElementById('changepw-form');
+
+      function showErrorPopup(message) {
+          const popup = document.createElement('div');
+          popup.className =
+              'bg-gray-400 text-white p-4 rounded shadow flex items-center justify-between';
+          const messageSpan = document.createElement('span');
+          messageSpan.textContent = message;
+          const closeButton = document.createElement('button');
+          closeButton.textContent = 'X';
+          closeButton.className = 'ml-4 font-bold text-white hover:text-gray-200';
+          closeButton.addEventListener('click', () => popup.remove());
+          popup.appendChild(messageSpan);
+          popup.appendChild(closeButton);
+          popupContainer.prepend(popup);
+      }
+
+      function showSuccessPopup(message) {
+          const popup = document.createElement('div');
+          popup.className =
+              'bg-green-400 text-white p-4 rounded shadow flex items-center justify-between';
+          const messageSpan = document.createElement('span');
+          messageSpan.textContent = message;
+          const closeButton = document.createElement('button');
+          closeButton.textContent = 'X';
+          closeButton.className = 'ml-4 font-bold text-white hover:text-gray-200';
+          closeButton.addEventListener('click', () => popup.remove());
+          popup.appendChild(messageSpan);
+          popup.appendChild(closeButton);
+          popupContainer.prepend(popup);
+      }
+
+      {% if error %}
+          showErrorPopup('{{ error }}');
+      {% endif %}
+
+      {% if success %}
+          showSuccessPopup('{{ success }}');
+          // Clear form fields after successful password change
+          document.getElementById('current_password').value = '';
+          document.getElementById('new_password').value = '';
+          document.getElementById('confirm_password').value = '';
+      {% endif %}
+    </script>
+  </body>
+</html>

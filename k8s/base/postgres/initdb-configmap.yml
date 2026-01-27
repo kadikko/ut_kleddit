@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-initdb
+data:
+  01-create-user.sh: |
+    #!/bin/bash
+    set -e
+    
+    DB_USER="${POSTGRES_USER:-kleddit_user}"
+    DB_PASSWORD="${POSTGRES_PASSWORD}"
+    
+    if [ -z "$POSTGRES_PASSWORD" ]; then
+      echo "ERROR: POSTGRES_PASSWORD environment variable is required"
+      exit 1
+    fi
+    
+    # Connect to the default 'postgres' database to create the user
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "postgres" <<-EOSQL
+      DO \$\$
+      BEGIN
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN
+          EXECUTE format('CREATE USER %I WITH PASSWORD %L', '$DB_USER', '$DB_PASSWORD');
+        END IF;
+      END
+      \$\$;
+    EOSQL
+  
+  init.sql: |
+    DROP DATABASE IF EXISTS kleddit_db;
+    CREATE DATABASE kleddit_db OWNER kleddit_user;
+
+    -- Muudame andmebaasi search_path’i
+    ALTER DATABASE kleddit_db SET search_path TO kleddit,public;
+
+    -- Ühendume uue DB’ga
+    \connect kleddit_db;
+
+    CREATE SCHEMA IF NOT EXISTS kleddit AUTHORIZATION kleddit_user;
+    GRANT ALL PRIVILEGES ON SCHEMA kleddit TO kleddit_user;
+
+    CREATE TABLE IF NOT EXISTS kleddit.users (
+        id SERIAL PRIMARY KEY,
+        username VARCHAR(50) UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS kleddit.posts (
+        id UUID PRIMARY KEY,
+        nickname TEXT NOT NULL,
+        title TEXT NOT NULL,
+        user_post TEXT NOT NULL,
+        image_url TEXT,
+        upvotes INTEGER DEFAULT 0,
+        downvotes INTEGER DEFAULT 0,
+        is_anonymous BOOLEAN DEFAULT FALSE,
+        is_private BOOLEAN DEFAULT FALSE,
+        user_id INTEGER REFERENCES kleddit.users(id) ON DELETE SET NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS kleddit.refresh_tokens (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES kleddit.users(id) ON DELETE CASCADE,
+        token TEXT UNIQUE NOT NULL,
+        expires_at TIMESTAMP NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS kleddit.votes (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES kleddit.users(id) ON DELETE CASCADE,
+        post_id UUID NOT NULL REFERENCES kleddit.posts(id) ON DELETE CASCADE,
+        vote_type VARCHAR(10) NOT NULL CHECK (vote_type IN ('upvote', 'downvote')),
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE(user_id, post_id)
+    );
+
+    -- Indexes
+    CREATE INDEX IF NOT EXISTS idx_posts_user_id_private ON kleddit.posts(user_id, is_private);
+    CREATE INDEX IF NOT EXISTS idx_posts_created_at ON kleddit.posts(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_refresh_tokens_token ON kleddit.refresh_tokens(token);
+    CREATE INDEX IF NOT EXISTS idx_refresh_tokens_expires ON kleddit.refresh_tokens(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_votes_post_id ON kleddit.votes(post_id);
+    CREATE INDEX IF NOT EXISTS idx_votes_user_id ON kleddit.votes(user_id);
+
+    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA kleddit TO kleddit_user;
+    GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA kleddit TO kleddit_user;

@@ -1,0 +1,41 @@
+# Lightweight playbook to run in gitlab pipeline on main merges
+- hosts: all
+  user: centos
+  become: yes
+  vars_files:
+    - vault/secret_vars.yml
+    - common_vars/all.yml
+
+  tasks:
+    - name: Update repo
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "/var/www/{{ app_name }}"
+        version: main
+        update: yes
+        force: yes
+        accept_hostkey: yes
+      become_user: "{{ app_user }}"
+
+    - name: Activate venv and install packages if needed
+      command: "/var/www/{{ app_name }}/env/bin/pip install -r requirements.txt"
+      args:
+        chdir: "/var/www/{{ app_name }}"
+      become_user: "{{ app_user }}"
+
+    - name: Run init_db.sql script to update db
+      command: psql -d "{{ db_name }}" -f /var/www/kleddit/init_db.sql
+      args:
+        chdir: /var/www/kleddit
+      become_user: postgres
+
+    - name: Restart kleddit app
+      ansible.builtin.systemd:
+        name: kleddit.service
+        state: restarted
+        enabled: yes
+
+    - name: Reload Nginx to pick up new conf
+      ansible.builtin.systemd:
+        name: nginx
+        state: reloaded

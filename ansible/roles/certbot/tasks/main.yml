@@ -1,0 +1,42 @@
+- name: Enable EPEL repository
+  dnf:
+    name: epel-release
+    state: present
+
+- name: Install necessary packages for certbot
+  dnf:
+    name:
+      - certbot
+      - python3-certbot-nginx
+    state: present
+
+- name: Ensure Nginx is running (required for Certbot challenge)
+  systemd:
+    name: nginx
+    state: started
+    enabled: yes
+
+- name: Check if certificate already exists
+  stat:
+    path: "/etc/letsencrypt/live/{{ domain_name }}/fullchain.pem"
+  register: cert_status
+
+- name: Renew existing certificates
+  command: certbot renew --quiet
+  when: cert_status.stat.exists
+
+- name: Get SSL certificates using certbot, if they do not exist yet
+  command: >
+    certbot --nginx
+    -d {{ domain_name }}
+    --non-interactive
+    --agree-tos
+    -m {{ certbot_email }}
+    --redirect
+  when: not cert_status.stat.exists
+
+- name: Start certbot-renewal timer
+  systemd:
+    name: certbot-renew.timer
+    enabled: yes
+    state: started

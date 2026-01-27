@@ -1,0 +1,22 @@
+{
+  "name": "kleddit",
+  "version": "1.0.0",
+  "description": "Welcome to kleddit! This is basically our version of the application \"Reddit\".  This project was made for the University of Tartu DevOps course.",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "lint": "prettier --check \"**/*.{html,css}\" --write"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@eslint/js": "^9.36.0",
+    "eslint": "^9.36.0",
+    "globals": "^16.4.0",
+    "prettier": "^3.6.2"
+  }
+}

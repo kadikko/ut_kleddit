@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cicd-serviceaccount
+  namespace: elk-prod
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cicd-serviceaccount-token
+  namespace: elk-prod
+  annotations:
+    kubernetes.io/service-account.name: cicd-serviceaccount
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cicd-serviceaccount-role
+  namespace: elk-prod
+rules:
+- apiGroups: [""]
+  resources: ["pods", "pods/log", "configmaps", "secrets", "services", "persistentvolumeclaims"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["apps", "extensions"]
+  resources: ["deployments", "replicasets", "statefulsets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["networking.k8s.io"]
+  resources: ["ingresses", "networkpolicies"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["keda.sh"]
+  resources: ["scaledobjects"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cicd-serviceaccount-rolebinding
+  namespace: elk-prod
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cicd-serviceaccount-role
+subjects:
+- kind: ServiceAccount
+  name: cicd-serviceaccount
+  namespace: elk-prod

@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kleddit-ingress
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - kleddit.example.com  # Will be patched in overlays
+    secretName: kleddit-tls
+  rules:
+  - host: "kleddit.example.com"  # Will be patched in overlays
+    http:
+      paths:
+      - pathType: Prefix
+        path: "/"
+        backend:
+          service:
+            name: kleddit-backend
+            port:
+              number: 8000

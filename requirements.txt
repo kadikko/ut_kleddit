@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+python-multipart
+jinja2
+black
+pylint
+pytest
+aiofiles
+httpx
+asyncpg
+bcrypt
+PyJWT
+pytest-cov
+pytest-asyncio
+prometheus_client

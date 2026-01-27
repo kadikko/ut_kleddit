@@ -1,0 +1,69 @@
+- name: Nginx configuration for Kleddit
+  template:
+    src: kleddit.conf.j2
+    dest: /etc/nginx/conf.d/kleddit.conf
+    mode: '0644'
+
+- name: Test Nginx conf
+  command: nginx -t
+  register: nginx_test
+  changed_when: false
+
+- name: Allow Nginx to make network connections (SELinux)
+  ansible.builtin.seboolean:
+    name: httpd_can_network_connect
+    state: true
+    persistent: yes
+
+- name: Allow Nginx to view user content
+  ansible.builtin.seboolean:
+    name: httpd_read_user_content
+    state: true
+    persistent: yes
+
+- name: Set SELinux context for certs 
+  command:
+    cmd: chcon -R -t httpd_sys_content_t /etc/letsencrypt/live/
+  become: yes
+
+- name: Set SELinux context for uploads
+  command:
+    cmd: chcon -R -t httpd_sys_content_t /var/www/kleddit/src/uploads
+  become: yes
+
+- name: Reload Nginx if conf is valid
+  systemd:
+    name: nginx
+    state: reloaded
+  when: nginx_test.rc == 0
+
+- name: Ensure virtual environment exists
+  command: python3 -m venv /var/www/{{ app_name }}/env
+  args:
+    creates: /var/www/{{ app_name }}/env/bin/activate
+  become_user: "{{ app_user }}"
+
+# .env file for the database url
+- name: Create environment file
+  template:
+    src: .env.j2
+    dest: /var/www/{{ app_name }}/.env
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: '0600'
+
+- name: Create systemd service for Kleddit
+  template:
+    src: kleddit.service.j2
+    dest: /etc/systemd/system/kleddit.service
+    mode: '0644'
+
+- name: Reload systemd to register new service
+  systemd:
+    daemon_reload: yes
+
+- name: Enable and start Kleddit
+  systemd:
+    name: kleddit
+    enabled: yes
+    state: restarted

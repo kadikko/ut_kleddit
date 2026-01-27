@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kleddit-backend
+  labels:
+    app: kleddit-backend
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: kleddit-backend
+  template:
+    metadata:
+      labels:
+        app: kleddit-backend
+    spec:
+      # Pod anti-affinity to ensure pods are not scheduled on the same node
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - kleddit-backend
+                topologyKey: kubernetes.io/hostname
+
+      # Topology spread constraints to ensure even distribution across nodes
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: kleddit-backend
+
+      imagePullSecrets:
+        - name: gitlabcred
+      containers:
+        - name: backend
+          image: registry.gitlab.cs.ut.ee/devops/teams/elk/kleddit:latest
+          imagePullPolicy: Always
+
+          # ---- EXPOSE BOTH CONTAINER PORTS ----
+          ports:
+            - name: http
+              containerPort: 8000   # FastAPI / Uvicorn
+            - name: metrics
+              containerPort: 9000   # Prometheus metrics
+
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: kleddit-env
+                  key: DATABASE_URL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: kleddit-env
+                  key: JWT_SECRET
+            - name: JWT_ALGORITHM
+              valueFrom:
+                configMapKeyRef:
+                  name: kleddit-config
+                  key: JWT_ALGORITHM
+            - name: ACCESS_TOKEN_EXPIRE_MINUTES
+              valueFrom:
+                configMapKeyRef:
+                  name: kleddit-config
+                  key: ACCESS_TOKEN_EXPIRE_MINUTES
+            - name: REFRESH_TOKEN_EXPIRE_DAYS
+              valueFrom:
+                configMapKeyRef:
+                  name: kleddit-config
+                  key: REFRESH_TOKEN_EXPIRE_DAYS
+            - name: ALLOWED_EXTENSIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: kleddit-config
+                  key: ALLOWED_EXTENSIONS
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          volumeMounts:
+            - name: uploads
+              mountPath: /app/src/uploads
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: backend-uploads-pvc

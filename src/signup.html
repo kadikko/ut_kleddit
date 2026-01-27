@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="et">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Sign up for Kleddit" />
+    <title>Kleddit - Sign Up</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  </head>
+  <body class="bg-gray-100 text-gray-900 min-h-screen flex flex-col">
+    <header class="bg-red-400 text-white p-4 text-center">
+      <p class="text-2xl font-bold">KLEDDIT</p>
+      <div class="flex gap-4 text-sm justify-center mt-2">
+        <a href="/" class="hover:underline">Home</a>
+        <a href="/posts" class="hover:underline">Posts</a>
+        <a href="/login" class="hover:underline">Log in</a>
+      </div>
+    </header>
+
+    <main class="flex-1 flex items-center justify-center p-6">
+      <div class="bg-white p-8 rounded-lg shadow-lg max-w-md w-full">
+        {% if not user_authenticated %}
+        <h1 class="text-2xl font-bold text-center mb-6 text-gray-900">
+          Create an Account
+        </h1>
+
+        <!-- Error message display -->
+        <div
+          id="error-message"
+          class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4"
+          role="alert"
+        >
+          <span class="block sm:inline" id="error-text"></span>
+        </div>
+
+        {% if error %}
+        <div
+          class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4"
+        >
+          <p>{{ error }}</p>
+        </div>
+        {% endif %}
+
+        <form method="post" action="/signup" id="signup-form" class="space-y-4">
+          <div>
+            <label
+              for="username"
+              class="block text-base font-medium text-gray-900 mb-1"
+            >
+              Username:
+            </label>
+            <input
+              type="text"
+              id="username"
+              name="username"
+              required
+              minlength="3"
+              class="w-full rounded-md shadow-md border-1 border-gray-300 p-2 focus:outline-none focus:ring-2 focus:ring-red-400"
+              placeholder="Choose a username"
+            />
+          </div>
+
+          <div>
+            <label
+              for="password"
+              class="block text-base font-medium text-gray-900 mb-1"
+            >
+              Password:
+            </label>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              required
+              minlength="8"
+              class="w-full rounded-md shadow-md border-1 border-gray-300 p-2 focus:outline-none focus:ring-2 focus:ring-red-400"
+              placeholder="At least 8 characters"
+            />
+            <p class="text-sm text-gray-500 mt-1">
+              Must be at least 8 characters with letters and numbers
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full bg-red-400 text-white py-3 px-4 rounded-md font-semibold hover:bg-red-500 transition"
+          >
+            Sign Up
+          </button>
+        </form>
+
+        <div class="mt-6 text-center">
+          <p class="text-gray-600">
+            Already have an account?
+            <a href="/login" class="text-red-400 font-semibold hover:underline">
+              Log in
+            </a>
+          </p>
+        </div>
+
+        {% else %}
+        <div class="flex flex-col items-center gap-4">
+          <p class="text-red-400 text-xl font-bold text-center">
+            Already logged in. Need to log out before creating a new user.
+          </p>
+          <form action="/logout" method="get">
+            <button
+              type="submit"
+              class="bg-red-400 text-white px-6 py-2 rounded font-semibold hover:bg-red-500 transition"
+            >
+              Log Out
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+    </main>
+
+    <script>
+      const form = document.getElementById('signup-form');
+      const errorDiv = document.getElementById('error-message');
+      const errorText = document.getElementById('error-text');
+
+      form?.addEventListener('submit', function (e) {
+        const password = document.getElementById('password').value;
+        const username = document.getElementById('username').value;
+
+        if (username.length < 3) {
+          e.preventDefault();
+          showError('Username must be at least 3 characters long');
+          return;
+        }
+
+        if (password.length < 8) {
+          e.preventDefault();
+          showError('Password must be at least 8 characters long');
+          return;
+        }
+
+        const hasLetter = /[a-zA-Z]/.test(password);
+        const hasNumber = /[0-9]/.test(password);
+
+        if (!hasLetter || !hasNumber) {
+          e.preventDefault();
+          showError('Password must contain at least one letter and one number');
+          return;
+        }
+      });
+
+      function showError(message) {
+        errorText.textContent = message;
+        errorDiv.classList.remove('hidden');
+        setTimeout(() => {
+          errorDiv.classList.add('hidden');
+        }, 5000);
+      }
+
+      // Display server errors if present (from URL params)
+      const urlParams = new URLSearchParams(window.location.search);
+      const error = urlParams.get('error');
+      if (error) {
+        showError(decodeURIComponent(error));
+      }
+    </script>
+  </body>
+</html>

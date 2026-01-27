@@ -1,0 +1,78 @@
+# psycopg2 is a python library that is needed for the community postgresql functions
+- name: Install PostgreSQL packages, if not installed already
+  dnf:
+    name:
+      - postgresql-server
+      - postgresql-contrib
+      - python3-psycopg2
+    state: present
+
+- name: Initialize database, if needed
+  command: /usr/bin/postgresql-setup --initdb
+  args:
+    creates: /var/lib/pgsql/data/PG_VERSION
+
+- name: Ensure PostgreSQL is enabled and running
+  systemd:
+    name: postgresql
+    enabled: yes
+    state: started
+
+# If these lines are not added, postgres tries peer auth, which won't work if we run as kleddit
+- name: Tasks to ensure working authentication method for kleddit database user in pg_hba.conf
+  block:
+    - name: Ensure local connections for postgres user are trusted
+      lineinfile:
+        path: /var/lib/pgsql/data/pg_hba.conf
+        regexp: '^local\s+all\s+postgres\s+'
+        line: 'local   all             postgres                                trust'
+        state: present
+        insertafter: '^# TYPE'
+
+    - name: Add local auth for Unix socket
+      lineinfile:
+        path: /var/lib/pgsql/data/pg_hba.conf
+        regexp: '^local\s+{{ db_name }}\s+{{ db_user }}\s+'
+        line: "local   {{ db_name }}             {{ db_user }}                                     md5"
+        state: present
+    
+    - name: Add host auth for IPv4
+      lineinfile:
+        path: /var/lib/pgsql/data/pg_hba.conf
+        regexp: '^host\s+{{ db_name }}\s+{{ db_user }}\s+127\.0\.0\.1/32'
+        line: "host    {{ db_name }}             {{ db_user }}             127.0.0.1/32            md5"
+        state: present
+
+    - name: Add host auth for IPv6
+      lineinfile:
+        path: /var/lib/pgsql/data/pg_hba.conf
+        regexp: '^host\s+{{ db_name }}\s+{{ db_user }}\s+::1/128'
+        line: "host    {{ db_name }}             {{ db_user }}             ::1/128                 md5"
+        state: present
+
+- name: Restart PostgreSQL to apply pg_hba.conf changes
+  systemd:
+    name: postgresql
+    state: restarted
+
+- name: Ensure PostgreSQL user for kleddit exists
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+    role_attr_flags: LOGIN
+    state: present
+
+- name: Ensure database exists
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ db_name }}"
+    owner: "{{ db_user }}"
+    encoding: UTF8
+    state: present
+
+- name: Apply init_db.sql script
+  become_user: postgres
+  command: psql -d "{{ db_name }}" -f /var/www/kleddit/init_db.sql
+  args:
+    chdir: /var/www/kleddit

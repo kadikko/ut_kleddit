@@ -1,0 +1,19 @@
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+skip-string-normalization = false
+
+[tool.pylint.'MASTER']
+disable = ["C0114", "C0115", "C0116", "W0613", "R0903", "W0621", "R0911", "R0914"]
+ignore = ["env", "node_modules", "tests", "__pycache__", ".pytest_cache", "src/uploads"]
+init-hook = "import sys; sys.path.append('.')"
+
+[tool.pylint.'MESSAGES CONTROL']
+max-line-length = 88
+
+init-hook = "import sys; sys.path.append('.')"
+
+[tool.pytest.ini_options]
+pythonpath = "."
+testpaths = ["tests"]
+

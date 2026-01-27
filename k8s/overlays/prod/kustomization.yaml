@@ -1,0 +1,55 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: elk-prod
+
+resources:
+  - ../../base
+
+patches:
+  # Patch ingress with production hostname
+  - target:
+      kind: Ingress
+      name: kleddit-ingress
+    patch: |-
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: kleddit-prod.kubernetes.devops.cs.ut.ee
+      - op: replace
+        path: /spec/rules/0/host
+        value: kleddit-prod.kubernetes.devops.cs.ut.ee
+
+  # Patch autoscaling query with correct namespace
+  - target:
+      kind: ScaledObject
+      name: kleddit-backend-scaler
+    patch: |-
+      - op: replace
+        path: /spec/triggers/0/metadata/query
+        value: |
+          sum(rate(http_requests_total{namespace="elk-prod",app="kleddit-backend"}[1m]))
+
+  # Increase replicas for production
+  - target:
+      kind: Deployment
+      name: kleddit-backend
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+
+  # Increase autoscaling limits for production
+  - target:
+      kind: ScaledObject
+      name: kleddit-backend-scaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicaCount
+        value: 2
+      - op: replace
+        path: /spec/maxReplicaCount
+        value: 10
+
+labels:
+  - pairs:
+      environment: production

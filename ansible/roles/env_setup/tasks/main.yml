@@ -1,0 +1,81 @@
+- name: Install important system-wide packages
+  dnf:
+    name:
+      - nginx
+      - python3
+      - python3-pip
+      - git
+      - postgresql
+      - postgresql-server
+      - postgresql-contrib
+      - firewalld
+    state: latest
+
+- name: Enable and start firewalld
+  systemd:
+    name: firewalld
+    enabled: yes
+    state: started
+
+- name: Open ports 80 and 443 in firewall
+  firewalld:
+    service: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: yes
+  loop:
+    - http
+    - https
+
+- name: Reload firewalld
+  command: firewall-cmd --reload
+
+- name: Create /var/www dir
+  file:
+    path: "/var/www/{{ app_name }}"
+    state: directory
+    owner: "centos"
+    group: "centos"
+    mode: '0755'
+
+- name: Remove old repository if it exists
+  file:
+    path: "/var/www/{{ app_name }}"
+    state: absent
+
+- name: Clone repository using deploy token
+  git:
+    repo: "{{ repo_url }}"
+    dest: "/var/www/{{app_name}}"
+    version: main
+    force: yes
+  become_user: centos
+
+- name: Create app user
+  user:
+    name: "{{ app_user }}"
+    system: yes
+    create_home: yes
+    home: "/var/www/{{ app_name }}"
+
+- name: Make kleddit user owner of kleddit directory
+  file:
+    path: "/var/www/{{ app_name }}"
+    state: directory
+    recurse: yes
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+
+- name: Make virtual environment
+  command: python3 -m venv env
+  args:
+    chdir: "/var/www/{{ app_name }}"
+    creates: "/var/www/{{ app_name }}/env/bin/activate"
+  become_user: "{{ app_user }}"
+  
+
+- name: Install packages from requirements.txt
+  pip:
+    requirements: "/var/www/{{ app_name }}/requirements.txt"
+    virtualenv: "/var/www/{{ app_name }}/env"
+  become_user: "{{ app_user }}"

@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: elk-staging
+
+resources:
+  - ../../base
+
+patches:
+  - target:
+      kind: Ingress
+      name: kleddit-ingress
+    patch: |-
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: kleddit.kubernetes.devops.cs.ut.ee
+      - op: replace
+        path: /spec/rules/0/host
+        value: kleddit.kubernetes.devops.cs.ut.ee
+
+  - target:
+      kind: ScaledObject
+      name: kleddit-backend-scaler
+    patch: |-
+      - op: replace
+        path: /spec/triggers/0/metadata/query
+        value: |
+          sum(rate(http_requests_total{namespace="elk-staging",app="kleddit-backend"}[1m]))
+
+labels:
+  - pairs:
+      environment: staging

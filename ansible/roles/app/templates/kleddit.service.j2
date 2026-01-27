@@ -1,0 +1,16 @@
+[Unit]
+Description=Kleddit FastAPI app
+After=network.target
+
+[Service]
+User={{ app_user }}
+Group={{ app_user }}
+WorkingDirectory=/var/www/{{ app_name }}
+Environment="PATH=/var/www/{{ app_name }}/env/bin"
+ExecStart=/var/www/{{ app_name }}/env/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5s
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target
